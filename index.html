@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#176b4d">
+  <meta name="description" content="欣欣環保 GPS 司機測試版">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>欣欣環保 GPS｜司機測試版</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#17231e;background:#f3f6f4;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:720px;margin-inline:auto}
+    header{background:#176b4d;color:white;margin:0 -14px 16px;padding:20px 18px 18px;border-radius:0 0 18px 18px}
+    h1{font-size:21px;margin:0 0 5px}header p{margin:0;opacity:.9;font-size:13px}
+    .card{background:white;border:1px solid #e1e9e4;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #183b2810}
+    h2{font-size:17px;margin:0 0 12px}.muted{color:#68766f;font-size:13px;line-height:1.55}
+    label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,select,textarea{width:100%;font:inherit;border:1px solid #cbd8d0;border-radius:10px;padding:12px;background:#fff;color:#17231e}textarea{min-height:78px;resize:vertical}
+    button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:700;cursor:pointer;background:#176b4d;color:white;width:100%;margin-top:10px}
+    button.secondary{background:#eaf2ed;color:#176b4d}button.danger{background:#a72e2e}button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.status{padding:10px 12px;border-radius:10px;background:#eef4f0;font-size:13px;margin-top:10px;white-space:pre-wrap}
+    .good{color:#176b4d}.warn{color:#8a5b00}.bad{color:#a72e2e}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#eaf2ed;color:#176b4d;font-size:12px;font-weight:700}
+    .hidden{display:none!important}.dispatch{border:1px solid #dbe6df;border-radius:11px;padding:11px;margin:8px 0;font-size:14px}.dispatch strong{display:block;margin-bottom:4px}
+    footer{text-align:center;color:#77837c;font-size:11px;padding:12px 0 24px}
+  </style>
+</head>
+<body>
+<header><h1>欣欣環保 GPS</h1><p>司機手機網頁｜測試環境・不作正式出勤認定</p></header>
+<section id="setup" class="card">
+  <h2>第一次設定</h2>
+  <p class="muted">請填入 Supabase 專案網址及 Publishable Key。只能使用公開的 sb_publishable_ 金鑰；絕對不要填 Secret Key 或 service_role。</p>
+  <label for="projectUrl">Supabase Project URL</label><input id="projectUrl" inputmode="url" autocomplete="url" value="https://bgbxkcccdcakdumaomwm.supabase.co">
+  <label for="publicKey">Publishable Key（sb_publishable_…）</label><input id="publicKey" autocomplete="off" placeholder="貼上公開 Publishable Key">
+  <button id="saveConfig">儲存設定</button>
+  <div id="setupMsg" class="status">設定只保存在這支手機的瀏覽器。</div>
+</section>
+<section id="login" class="card hidden">
+  <h2>司機登入</h2>
+  <label for="email">電子郵件</label><input id="email" type="email" autocomplete="username" placeholder="司機帳號 Email">
+  <label for="password">密碼</label><input id="password" type="password" autocomplete="current-password" placeholder="Supabase 登入密碼">
+  <button id="loginBtn">登入</button><button id="changeConfig" class="secondary">修改資料庫設定</button>
+  <div id="loginMsg" class="status">請使用已建立的司機測試帳號登入。</div>
+</section>
+<section id="app" class="hidden">
+  <div class="card">
+    <div class="row" style="align-items:center"><div><h2 style="margin:0">勤務首頁</h2><div id="who" class="muted"></div></div><span class="pill">測試版</span></div>
+    <div id="appStatus" class="status">尚未開始勤務。</div>
+    <button id="refreshBtn" class="secondary">重新讀取今日派工</button>
+    <button id="logoutBtn" class="secondary">登出</button>
+  </div>
+  <div class="card">
+    <h2>今日派工</h2><div id="dispatchList" class="muted">讀取中…</div>
+    <label for="dispatchSelect">選擇派工（沒有派工可先做未派工測試）</label><select id="dispatchSelect"><option value="">未派工／支援測試</option></select>
+    <label for="vehicleSelect">勤務車輛</label><select id="vehicleSelect"><option value="">讀取車輛中…</option></select>
+    <label for="dutyKind">勤務類型</label><select id="dutyKind"><option>垃圾收運</option><option>資源回收</option><option>廚餘收運</option><option>支援勤務</option><option>其他</option></select>
+    <div class="row"><button id="startBtn">開始勤務／GPS</button><button id="stopBtn" class="danger" disabled>結束勤務</button></div>
+    <p class="muted">GPS 測試期間請保持此網頁開啟、允許定位，暫時不要鎖定螢幕或切換到其他 App。此網頁版無法保證背景定位。</p>
+  </div>
+  <div class="card">
+    <h2>勤務紀錄</h2>
+    <label for="noteType">紀錄類型</label><select id="noteType"><option value="工作回報">工作回報</option><option value="抵達定點">抵達定點</option><option value="卸料完成">卸料完成</option><option value="異常回報">異常回報</option><option value="返回車廠">返回車廠</option></select>
+    <label for="noteText">內容</label><textarea id="noteText" placeholder="例如：抵達卸料場、支援哪條路線、車輛狀況…"></textarea>
+    <button id="saveNote" class="secondary">儲存勤務紀錄</button>
+    <div id="queueStatus" class="status">GPS 待上傳：0 點</div>
+  </div>
+</section>
+<footer>欣欣環保 GPS｜測試資料一律標記 is_test=true</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{
+  const $=id=>document.getElementById(id);
+  const KEY_URL='xxgps_project_url', KEY_PUBLIC='xxgps_publishable_key', KEY_QUEUE='xxgps_gps_queue';
+  let client=null, user=null, profile=null, activeSession=null, watchId=null, vehicles=[];
+  let queue=[];
+  try{queue=JSON.parse(localStorage.getItem(KEY_QUEUE)||'[]')}catch{queue=[]}
+  const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+  const msg=(id,text,kind='')=>{$(id).textContent=text;$(id).className='status '+kind};
+  const todayLocal=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const saveQueue=()=>{localStorage.setItem(KEY_QUEUE,JSON.stringify(queue));$('queueStatus').textContent=`GPS 待上傳：${queue.length} 點`};
+  const configReady=()=>!!(localStorage.getItem(KEY_URL)&&localStorage.getItem(KEY_PUBLIC));
+  function initClient(){
+    if(!window.supabase?.createClient) throw new Error('Supabase 程式庫載入失敗，請確認網路連線。');
+    client=window.supabase.createClient(localStorage.getItem(KEY_URL),localStorage.getItem(KEY_PUBLIC));
+  }
+  function saveConfig(){
+    const url=$('projectUrl').value.trim().replace(/\/$/,''); const key=$('publicKey').value.trim();
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){msg('setupMsg','Project URL 格式不正確。','bad');return}
+    if(!key.startsWith('sb_publishable_')){msg('setupMsg','請使用 sb_publishable_ 開頭的公開金鑰；不要使用 Secret Key。','bad');return}
+    localStorage.setItem(KEY_URL,url);localStorage.setItem(KEY_PUBLIC,key);msg('setupMsg','設定已儲存。','good');
+    initClient();show('setup',false);show('login',true);restoreSession();
+  }
+  async function restoreSession(){try{if(!client)initClient();const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session){user=data.session.user;await enterApp()}else{show('login',true)}}catch(e){msg('loginMsg',e.message,'bad')}}
+  async function login(){
+    try{msg('loginMsg','登入中…');const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;user=data.user;await enterApp()}
+    catch(e){msg('loginMsg',e.message,'bad')}
+  }
+  async function enterApp(){
+    const {data:pr,error:pe}=await client.from('user_profiles').select('display_name,role,active').eq('user_id',user.id).single();
+    if(pe)throw pe;if(!pr.active||pr.role!=='driver')throw new Error('此帳號不是啟用中的司機帳號，請聯絡管理員。');
+    profile=pr;$('who').textContent=`${pr.display_name}｜${user.email}`;show('setup',false);show('login',false);show('app',true);
+    await loadVehicles();await loadDispatches();saveQueue();
+    if(activeSession){$('appStatus').textContent='目前有一筆勤務正在進行（本機畫面狀態）。';$('stopBtn').disabled=false;$('startBtn').disabled=true}
+    flushQueue();
+  }
+  async function loadVehicles(){
+    const {data,error}=await client.from('vehicles').select('id,plate,vehicle_type,is_spare,route_id').eq('active',true).order('plate');
+    if(error)throw error;vehicles=data||[];const s=$('vehicleSelect');s.innerHTML='<option value="">請選擇車輛</option>';
+    vehicles.forEach(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=`${v.plate}｜${v.vehicle_type}${v.is_spare?'｜備用車':''}`;s.append(o)});
+  }
+  async function loadDispatches(){
+    const {data,error}=await client.from('dispatches').select('id,duty_date,duty_kind,driver_name,vehicle_id,route_id,note').eq('driver_user_id',user.id).eq('duty_date',todayLocal()).eq('is_test',true).order('created_at');
+    if(error)throw error;const rows=data||[];const s=$('dispatchSelect');s.innerHTML='<option value="">未派工／支援測試</option>';
+    rows.forEach(d=>{const v=vehicles.find(x=>x.id===d.vehicle_id);const o=document.createElement('option');o.value=d.id;o.dataset.vehicle=d.vehicle_id||'';o.textContent=`${d.duty_kind}｜${v?.plate||'未指定車輛'}｜${d.driver_name||''}`;s.append(o)});
+    $('dispatchList').innerHTML=rows.length?rows.map(d=>{const v=vehicles.find(x=>x.id===d.vehicle_id);return `<div class="dispatch"><strong>${escapeHtml(d.duty_kind)}｜${escapeHtml(v?.plate||'未指定車輛')}</strong>${escapeHtml(d.driver_name||'')} ${escapeHtml(d.note||'')}</div>`}).join(''):'今天尚無指派給此帳號的測試派工。可先選車輛進行未派工 GPS 測試。';
+  }
+  function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  $('dispatchSelect').addEventListener('change',()=>{const id=$('dispatchSelect').value;const v=$('dispatchSelect').selectedOptions[0]?.dataset.vehicle;if(id&&v)$('vehicleSelect').value=v});
+  async function startDuty(){
+    try{
+      if(!navigator.geolocation)throw new Error('此瀏覽器不支援 GPS 定位。');
+      const vehicleId=$('vehicleSelect').value;if(!vehicleId)throw new Error('請先選擇勤務車輛。');
+      if(!navigator.onLine)throw new Error('開始勤務需要網路連線，請連線後再試。');
+      $('startBtn').disabled=true;msg('appStatus','正在建立測試勤務…');
+      const payload={driver_user_id:user.id,vehicle_id:vehicleId,dispatch_id:$('dispatchSelect').value||null,started_at:new Date().toISOString(),device_platform:'web',session_status:'active',is_test:true};
+      const {data,error}=await client.from('duty_sessions').insert(payload).select('id,started_at').single();if(error)throw error;
+      activeSession=data;localStorage.setItem('xxgps_active_session',JSON.stringify(data));
+      watchId=navigator.geolocation.watchPosition(onPosition,onGeoError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+      $('stopBtn').disabled=false;msg('appStatus',`勤務已開始：${new Date(data.started_at).toLocaleString()}\n正在等待 GPS 定位…`,'good');
+    }catch(e){$('startBtn').disabled=false;msg('appStatus',e.message,'bad')}
+  }
+  function onPosition(pos){
+    if(!activeSession||!user)return;const c=pos.coords;
+    queue.push({session_id:activeSession.id,driver_user_id:user.id,vehicle_id:$('vehicleSelect').value,latitude:c.latitude,longitude:c.longitude,accuracy_m:c.accuracy,speed_mps:c.speed==null?null:c.speed,bearing_deg:c.heading==null?null:c.heading,recorded_at:new Date(pos.timestamp).toISOString(),device_point_id:crypto.randomUUID(),is_test:true});
+    saveQueue();msg('appStatus',`勤務進行中｜GPS 已定位\n精度：約 ${Math.round(c.accuracy)} 公尺\n定位時間：${new Date(pos.timestamp).toLocaleTimeString()}`,'good');if(navigator.onLine)flushQueue();
+  }
+  function onGeoError(e){msg('appStatus',`GPS 定位訊息：${e.message}\n請確認手機已允許此網站使用定位。`,'warn')}
+  let flushing=false;
+  async function flushQueue(){
+    if(flushing||!client||!user||!navigator.onLine||!queue.length)return;flushing=true;
+    try{
+      while(queue.length){const batch=queue.slice(0,100);const {error}=await client.from('gps_points').upsert(batch,{onConflict:'driver_user_id,device_point_id',ignoreDuplicates:true});if(error)throw error;queue.splice(0,batch.length);saveQueue()}
+      if(activeSession)msg('appStatus','勤務進行中｜GPS 已上傳','good');
+    }catch(e){msg('queueStatus',`GPS 待上傳：${queue.length} 點\n上傳暫停：${e.message}`,'warn')}
+    finally{flushing=false;saveQueue()}
+  }
+  async function stopDuty(){
+    try{
+      if(!activeSession)return;if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}
+      await flushQueue();const now=new Date().toISOString();const {error}=await client.from('duty_sessions').update({ended_at:now,session_status:'completed'}).eq('id',activeSession.id).eq('driver_user_id',user.id);if(error)throw error;
+      activeSession=null;localStorage.removeItem('xxgps_active_session');$('stopBtn').disabled=true;$('startBtn').disabled=false;msg('appStatus',`勤務已結束：${new Date(now).toLocaleString()}\n尚待上傳 GPS：${queue.length} 點`,queue.length?'warn':'good');
+    }catch(e){msg('appStatus',`結束勤務更新失敗：${e.message}\n請保持登入並重新連線後再試。`,'bad')}
+  }
+  async function saveNote(){
+    try{const text=$('noteText').value.trim();if(!text)throw new Error('請先輸入紀錄內容。');const payload={driver_user_id:user.id,session_id:activeSession?.id||null,vehicle_id:$('vehicleSelect').value||null,record_type:$('noteType').value,description:text,occurred_at:new Date().toISOString(),is_test:true};
+      const {error}=await client.from('duty_records').insert(payload);if(error)throw error;$('noteText').value='';msg('queueStatus',`勤務紀錄已儲存。GPS 待上傳：${queue.length} 點`,'good');
+    }catch(e){msg('queueStatus',e.message,'bad')}
+  }
+  $('saveConfig').onclick=saveConfig;$('loginBtn').onclick=login;$('startBtn').onclick=startDuty;$('stopBtn').onclick=stopDuty;$('saveNote').onclick=saveNote;
+  $('refreshBtn').onclick=()=>loadDispatches().then(()=>msg('appStatus','今日派工已重新讀取。','good')).catch(e=>msg('appStatus',e.message,'bad'));
+  $('changeConfig').onclick=()=>{show('login',false);show('setup',true);$('publicKey').value=''};
+  $('logoutBtn').onclick=async()=>{if(activeSession){msg('appStatus','請先結束勤務，再登出。','warn');return}await client.auth.signOut();user=null;show('app',false);show('login',true)};
+  window.addEventListener('online',flushQueue);
+  window.addEventListener('beforeunload',e=>{if(activeSession){e.preventDefault();e.returnValue='勤務仍在進行中';}});
+  if(configReady()){try{initClient();show('setup',false);show('login',true);restoreSession()}catch(e){show('setup',true);msg('setupMsg',e.message,'bad')}}else{show('setup',true)}
+})();
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }</script>
+</body>
+</html>

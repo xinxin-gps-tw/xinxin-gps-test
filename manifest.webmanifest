@@ -1,0 +1,9 @@
+{
+  "name": "欣欣環保 GPS 司機測試版",
+  "short_name": "欣欣 GPS",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#176b4d",
+  "lang": "zh-Hant"
+}
